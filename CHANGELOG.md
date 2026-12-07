@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- `faqt download-genomes` now shards output two directory levels deep instead of three, so `GCA_003003725.1` is written to `GCA/003/003/GCA_003003725.1.fa.gz`. The old layout put nearly every genome in a directory of its own. Output directories made by 0.14.0 are not compatible; start a new one.
+## [0.14.1] - 2026-12-07
 
 ### Added
 - `faqt download-genomes` writes a timestamped line to stderr each time another 5% of the genomes finish, with counts of genomes downloaded, already downloaded, not found and failed. `genomedl.BatchOptions.StatusWriter` receives these lines.
+
+### Changed
+- `faqt download-genomes` now shards output two directory levels deep instead of three, so `GCA_003003725.1` is written to `GCA/003/003/GCA_003003725.1.fa.gz`. The old layout put nearly every genome in a directory of its own. Output directories made by 0.14.0 are not compatible; start a new one.
 
 ### Fixed
 - `genomedl.DownloadGenomes` serializes messages to its progress and warning writers, which lookups and downloads could previously write to at the same time.
@@ -240,7 +242,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Release `v0.1.0`, before changelog tracking started in this file.
 
-[Unreleased]: https://github.com/martinghunt/faqt/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/martinghunt/faqt/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/martinghunt/faqt/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/martinghunt/faqt/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/martinghunt/faqt/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/martinghunt/faqt/compare/v0.12.0...v0.12.1
