@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-07
+
 ### Added
 - Add `faqt download-genomes` and `genomedl.DownloadGenomes` to download the genomic FASTA of many `GCA_`/`GCF_` assemblies into a directory. Accessions without a version are resolved to NCBI's current version. Download locations are looked up from NCBI in batches while earlier genomes download. Each genome is verified against NCBI's MD5 checksum as it streams and written as unwrapped gzipped FASTA, sharded into NCBI-style subdirectories (`GCA/003/003/725/GCA_003003725.1.fa.gz`) unless `--flat` is given. Progress is recorded as genomes finish, so rerunning the same command after an interruption or crash continues where it stopped. `manifest.tsv` maps each accession to the version downloaded and its file, and `failed.tsv` lists genomes that were not downloaded.
 
@@ -229,7 +231,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Release `v0.1.0`, before changelog tracking started in this file.
 
-[Unreleased]: https://github.com/martinghunt/faqt/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/martinghunt/faqt/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/martinghunt/faqt/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/martinghunt/faqt/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/martinghunt/faqt/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/martinghunt/faqt/compare/v0.11.0...v0.12.0
