@@ -77,8 +77,17 @@ type Downloader struct {
 	SviewerFastaURL string
 	// SviewerGFF3URL is the fmt pattern for nuccore GFF3 downloads.
 	SviewerGFF3URL string
+	// DatasetsLinksURL is the NCBI Datasets endpoint that DownloadGenomes
+	// asks for the download location of each assembly.
+	DatasetsLinksURL string
+	// DatasetsReportURL is the NCBI Datasets endpoint that DownloadGenomes
+	// asks for the current version of accessions given without one.
+	DatasetsReportURL string
 	// HTTPClient is used for download requests.
 	HTTPClient *http.Client
+	// Sleep waits between retries in DownloadGenomes. If nil, it waits for
+	// the delay or until ctx is done.
+	Sleep func(ctx context.Context, delay time.Duration) error
 }
 
 // NewDownloader returns a downloader configured with the default NCBI endpoints.
@@ -88,6 +97,8 @@ func NewDownloader() *Downloader {
 		ENAEmblURL:          defaultENAEmblURL,
 		SviewerFastaURL:     defaultSviewerFastaURL,
 		SviewerGFF3URL:      defaultSviewerGFF3URL,
+		DatasetsLinksURL:    defaultDatasetsLinksURL,
+		DatasetsReportURL:   defaultDatasetsReportURL,
 		HTTPClient:          &http.Client{Timeout: defaultHTTPTimeout},
 	}
 }

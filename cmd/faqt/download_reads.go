@@ -1,11 +1,7 @@
 package main
 
 import (
-	"bufio"
-	"fmt"
 	"io"
-	"os"
-	"strings"
 	"time"
 
 	"github.com/martinghunt/faqt/readdl"
@@ -100,66 +96,5 @@ func newDownloadReadsCmd() *cobra.Command {
 }
 
 func downloadReadRunAccessions(runArg, accessionsFile string, stdin io.Reader) ([]string, error) {
-	runArg = strings.TrimSpace(runArg)
-	accessionsFile = strings.TrimSpace(accessionsFile)
-	if runArg == "" && accessionsFile == "" {
-		return nil, fmt.Errorf("download-reads requires a run accession or --accessions-file")
-	}
-	if runArg != "" && accessionsFile != "" {
-		return nil, fmt.Errorf("download-reads accepts either run accessions or --accessions-file, not both")
-	}
-	if accessionsFile != "" {
-		return readDownloadReadAccessionsFile(accessionsFile, stdin)
-	}
-	return splitDownloadReadAccessions(runArg)
-}
-
-func splitDownloadReadAccessions(value string) ([]string, error) {
-	parts := strings.Split(value, ",")
-	accessions := make([]string, 0, len(parts))
-	for _, part := range parts {
-		accession := strings.TrimSpace(part)
-		if accession == "" {
-			return nil, fmt.Errorf("download-reads accession list contains an empty run accession")
-		}
-		accessions = append(accessions, accession)
-	}
-	return accessions, nil
-}
-
-func readDownloadReadAccessionsFile(path string, stdin io.Reader) ([]string, error) {
-	var (
-		r     io.Reader
-		close func() error
-	)
-	if path == "-" {
-		r = stdin
-	} else {
-		f, err := os.Open(path)
-		if err != nil {
-			return nil, fmt.Errorf("open accessions file %q: %w", path, err)
-		}
-		r = f
-		close = f.Close
-	}
-	if close != nil {
-		defer close()
-	}
-
-	scanner := bufio.NewScanner(r)
-	var accessions []string
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
-			continue
-		}
-		accessions = append(accessions, line)
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read accessions file %q: %w", path, err)
-	}
-	if len(accessions) == 0 {
-		return nil, fmt.Errorf("download-reads accession file contains no run accessions")
-	}
-	return accessions, nil
+	return accessionInput{command: "download-reads", noun: "run accession"}.read(runArg, accessionsFile, stdin)
 }
