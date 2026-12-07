@@ -75,7 +75,7 @@ type BatchOptions struct {
 	// OutputDir receives the genomes, the manifest and the resume state.
 	OutputDir string
 	// Flat writes every genome directly into OutputDir instead of sharding
-	// them into NCBI-style subdirectories such as GCA/003/003/725.
+	// them into subdirectories such as GCA/003/003.
 	Flat bool
 	// Wrap is the FASTA line width. The default 0 writes each sequence on one
 	// line, which compresses better than NCBI's 80-column files.

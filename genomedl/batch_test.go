@@ -315,9 +315,9 @@ func TestBatchGenomePath(t *testing.T) {
 		flat bool
 		want string
 	}{
-		{"GCA_003003725.1", false, "GCA/003/003/725/GCA_003003725.1.fa.gz"},
-		{"GCF_000005845.2", false, "GCF/000/005/845/GCF_000005845.2.fa.gz"},
-		{"GCA_000001405.29", false, "GCA/000/001/405/GCA_000001405.29.fa.gz"},
+		{"GCA_003003725.1", false, "GCA/003/003/GCA_003003725.1.fa.gz"},
+		{"GCF_000005845.2", false, "GCF/000/005/GCF_000005845.2.fa.gz"},
+		{"GCA_000001405.29", false, "GCA/000/001/GCA_000001405.29.fa.gz"},
 		{"GCA_003003725.1", true, "GCA_003003725.1.fa.gz"},
 	}
 	for _, tt := range tests {
@@ -404,9 +404,9 @@ func TestDownloadGenomesShardedUnwrapped(t *testing.T) {
 	manifest := readLines(t, filepath.Join(outDir, BatchManifestFile))
 	wantManifest := []string{
 		"accession\tresolved_accession\tfile\tmd5\tn_seqs\ttotal_length",
-		"GCA_003003725.1\tGCA_003003725.1\tGCA/003/003/725/GCA_003003725.1.fa.gz\t" + fileMD5(t, filepath.Join(outDir, "GCA/003/003/725/GCA_003003725.1.fa.gz")) + "\t2\t18",
-		"GCF_000005845.2\tGCF_000005845.2\tGCF/000/005/845/GCF_000005845.2.fa.gz\t" + fileMD5(t, filepath.Join(outDir, "GCF/000/005/845/GCF_000005845.2.fa.gz")) + "\t1\t14",
-		"GCA_000001405.29\tGCA_000001405.29\tGCA/000/001/405/GCA_000001405.29.fa.gz\t" + fileMD5(t, filepath.Join(outDir, "GCA/000/001/405/GCA_000001405.29.fa.gz")) + "\t1\t8",
+		"GCA_003003725.1\tGCA_003003725.1\tGCA/003/003/GCA_003003725.1.fa.gz\t" + fileMD5(t, filepath.Join(outDir, "GCA/003/003/GCA_003003725.1.fa.gz")) + "\t2\t18",
+		"GCF_000005845.2\tGCF_000005845.2\tGCF/000/005/GCF_000005845.2.fa.gz\t" + fileMD5(t, filepath.Join(outDir, "GCF/000/005/GCF_000005845.2.fa.gz")) + "\t1\t14",
+		"GCA_000001405.29\tGCA_000001405.29\tGCA/000/001/GCA_000001405.29.fa.gz\t" + fileMD5(t, filepath.Join(outDir, "GCA/000/001/GCA_000001405.29.fa.gz")) + "\t1\t8",
 	}
 	if !reflect.DeepEqual(manifest, wantManifest) {
 		t.Fatalf("manifest =\n%s\nwant\n%s", strings.Join(manifest, "\n"), strings.Join(wantManifest, "\n"))
@@ -802,7 +802,7 @@ func TestParseGenomeFolder(t *testing.T) {
 func TestOpenProgressLogDropsPartialLine(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "progress.tsv")
 	content := strings.Join(manifestHeader, "\t") + "\n" +
-		"GCA_003003725\tGCA_003003725.1\tGCA/003/003/725/GCA_003003725.1.fa.gz\tabc\t2\t18\n" +
+		"GCA_003003725\tGCA_003003725.1\tGCA/003/003/GCA_003003725.1.fa.gz\tabc\t2\t18\n" +
 		"GCF_000005845.2\tGCF_000005845.2\tGCF/000"
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
@@ -875,7 +875,7 @@ func TestDownloadGenomesResolvesVersionlessAccessions(t *testing.T) {
 			t.Errorf("manifest row for %s = %v, want resolved %s", acc, row, resolved)
 		}
 	}
-	if got := readGzipFile(t, filepath.Join(outDir, "GCA/000/000/001/GCA_000000001.2.fa.gz")); got != ">new\nCCCCGG\n" {
+	if got := readGzipFile(t, filepath.Join(outDir, "GCA/000/000/GCA_000000001.2.fa.gz")); got != ">new\nCCCCGG\n" {
 		t.Fatalf("GCA_000000001.2 contents = %q", got)
 	}
 	if got := result.Genomes[0]; got.ResolvedAccession != "GCA_000000001.2" {

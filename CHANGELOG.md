@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `faqt download-genomes` now shards output two directory levels deep instead of three, so `GCA_003003725.1` is written to `GCA/003/003/GCA_003003725.1.fa.gz`. The old layout put nearly every genome in a directory of its own. Output directories made by 0.14.0 are not compatible; start a new one.
+
 ## [0.14.0] - 2026-12-07
 
 ### Added

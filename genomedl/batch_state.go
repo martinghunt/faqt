@@ -75,8 +75,10 @@ func splitVersion(accession string) (base string, version int, ok bool) {
 }
 
 // batchGenomePath returns the output path of accession, relative to the output
-// directory and using forward slashes. The sharded layout mirrors NCBI's:
-// GCA_003003725.1 is written to GCA/003/003/725/GCA_003003725.1.fa.gz.
+// directory and using forward slashes. The sharded layout splits the first six
+// digits into two directory levels, so GCA_003003725.1 is written to
+// GCA/003/003/GCA_003003725.1.fa.gz. Each directory then holds at most 1000
+// assembly numbers, without a directory per genome.
 func batchGenomePath(accession string, flat bool) string {
 	name := accession + batchFASTASuffix
 	if flat {
@@ -86,7 +88,7 @@ func batchGenomePath(accession string, flat bool) string {
 	if m == nil {
 		return name
 	}
-	return path.Join(m[1], m[2], m[3], m[4], name)
+	return path.Join(m[1], m[2], m[3], name)
 }
 
 type batchConfig struct {

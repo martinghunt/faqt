@@ -34,8 +34,8 @@ func newDownloadGenomesCmd() *cobra.Command {
 output directory, written gzipped and, by default, unwrapped. An accession
 without a version, such as GCA_003003725, gets NCBI's current version.
 
-Genomes are sharded into subdirectories like NCBI's, for example
-OUTDIR/GCA/003/003/725/GCA_003003725.1.fa.gz, unless --flat is given.
+Genomes are sharded into subdirectories by accession number, for example
+OUTDIR/GCA/003/003/GCA_003003725.1.fa.gz, unless --flat is given.
 OUTDIR/manifest.tsv lists each downloaded genome and its file, and
 OUTDIR/failed.tsv lists any that were not downloaded.
 
