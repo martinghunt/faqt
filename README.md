@@ -47,6 +47,7 @@ Local builds report version `dev` unless you pass an explicit release version.
 - `faqt stats`: report assembly-style sequence statistics (reimplementation of [assembly-stats](https://github.com/sanger-pathogens/assembly-stats)), or one row per sequence with `--per-sequence`
 - `faqt check`: read every sequence record and report parser or decompression errors
 - `faqt download`: download genome or sequence data by accession
+- `faqt download-genomes`: download many genome assemblies as FASTA into a directory, resuming after interruptions
 - `faqt download-reads`: download run FASTQ files from ENA or with [`sracha`](https://rnabioco.github.io/sracha-rs/)
 - `faqt update`: update the installed `faqt` binary from the latest GitHub release
 
@@ -168,6 +169,8 @@ faqt download WP_002248791.1 -o protein.fa
 faqt download WP_002248791.1 --nucleotide -o cds.fa
 faqt download WP_002248791.1 --nucleotide=all --source all -o all-cds.fa
 faqt download WP_002248791.1 --nucleotide --assembly GCF_000191525.1 -o cds.fa
+faqt download-genomes --accessions-file assemblies.txt -o genomes
+faqt download-genomes GCA_003003725.1,GCF_000005845.2 -o genomes --threads 4
 faqt download-reads ERR123456 -o reads
 faqt download-reads ERR123456,ERR123457 -o reads
 faqt download-reads ERR123456,ERR123457 --merge --prefix sampleA -o reads
@@ -231,6 +234,19 @@ Sequence accession downloads:
 - `--source` accepts `refseq`, `insdc`, or `all` and defaults to `refseq`.
 - `--assembly` filters nucleotide CDS rows to one assembly accession.
 - Set `NCBI_API_KEY` and `NCBI_EMAIL`, or pass `--api-key` and `--email`, when you want those values sent with sequence requests.
+
+Batch genome downloads:
+
+- `download-genomes` accepts one `GCA_` or `GCF_` assembly accession, a comma-separated list, or `--accessions-file` with one accession per line (`-` reads stdin). Duplicates are ignored.
+- An accession without a version, such as `GCA_003003725`, is resolved to NCBI's current version, such as `GCA_003003725.1`, when it is first downloaded. The file is named after that version. The version then stays fixed for that output directory: a rerun keeps it even if NCBI has since released a newer one, while a new output directory gets the newest. Accessions that resolve to the same version, such as `GCA_003003725` and `GCA_003003725.1`, share one download.
+- Download locations are looked up from the NCBI Datasets API in batches of `--lookup-batch-size` (default `100`) while earlier genomes download. Each genome's `*_genomic.fna.gz` is then fetched from the NCBI genomes FTP site over HTTPS.
+- Each genome is checked as it arrives against NCBI's `md5checksums.txt`, which covers NCBI's original file, and against the gzip checksum. It is rewritten as gzipped FASTA with no line wrapping, which compresses noticeably better than NCBI's 80-column lines. `--wrap` sets a line width instead. Sequence names and descriptions are unchanged.
+- Output is sharded like NCBI's own directories: `GCA_003003725.1` is written to `OUTDIR/GCA/003/003/725/GCA_003003725.1.fa.gz`. `--flat` writes every genome directly into `OUTDIR`.
+- `OUTDIR/manifest.tsv` lists every downloaded genome from this run's accessions, in input order, with the columns `accession` (as given), `resolved_accession` (the version downloaded), `file` (relative to `OUTDIR`), `md5` (of the written file), `n_seqs` and `total_length`. `OUTDIR/failed.tsv` lists accessions that were `not-found` or `failed`, with the error, and is removed once a rerun downloads them all. The command exits non-zero when any genome was not downloaded.
+- Downloads are resumable. A genome's file appears at its final path only once it is complete and verified, and is then recorded in `OUTDIR/.faqt-download-genomes/progress.tsv`. After an interruption, a crash or failures, rerun the same command: recorded genomes are skipped without contacting NCBI, and the rest, including earlier failures, are tried again. A rerun with different accessions downloads only the new ones.
+- An output directory keeps the layout options it was created with; a rerun with a different `--flat` or `--wrap` is refused. A lock file stops two runs writing to the same directory at once.
+- Genomes download one at a time by default; `--threads` downloads several at once. Each genome and lookup is tried `--attempts` times (default `3`), waiting between `--retry-delay-min` and `--retry-delay-max`, and a genome download is abandoned if no data arrives for `--download-stall-timeout` (default `5m`).
+- Set `NCBI_API_KEY` or pass `--api-key` to send an NCBI API key with lookups, which raises NCBI's request-rate limit. `-v` reports each genome as it finishes.
 
 Read downloads:
 
