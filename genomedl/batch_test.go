@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -972,5 +973,96 @@ func TestDownloadGenomesVersionResolutionFailure(t *testing.T) {
 	}
 	if len(fake.reports) != DefaultBatchAttempts {
 		t.Fatalf("version reports = %d, want %d", len(fake.reports), DefaultBatchAttempts)
+	}
+}
+
+func TestStatusLinesEveryFivePercent(t *testing.T) {
+	tests := []struct {
+		name      string
+		total     int
+		already   int
+		finish    int
+		wantPcts  []string
+		wantCount []string
+	}{
+		{name: "40 genomes", total: 40, finish: 40, wantPcts: []string{"5%", "10%", "50%", "95%", "100%"}, wantCount: []string{"(2/40)", "(4/40)", "(40/40)"}},
+		{name: "fewer genomes than steps", total: 3, finish: 3, wantPcts: []string{"33%", "66%", "100%"}},
+		{name: "resumed at 37%", total: 100, already: 37, finish: 63, wantPcts: []string{"40%", "100%"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			r := &batchRun{opts: BatchOptions{StatusWriter: &buf}, total: tt.total, results: make([]GenomeResult, tt.total)}
+			r.finished.Store(int64(tt.already))
+			r.statusStep = statusStep(int64(tt.already), tt.total)
+			for i := 0; i < tt.finish; i++ {
+				r.finishOne()
+			}
+			out := buf.String()
+			lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+			wantLines := statusSteps - int(statusStep(int64(tt.already), tt.total))
+			if tt.total < statusSteps {
+				wantLines = tt.total
+			}
+			if len(lines) != wantLines {
+				t.Fatalf("got %d status lines, want %d:\n%s", len(lines), wantLines, out)
+			}
+			for _, want := range append(tt.wantPcts, tt.wantCount...) {
+				if !strings.Contains(out, " "+want+" ") && !strings.Contains(out, want+":") {
+					t.Errorf("status output missing %q:\n%s", want, out)
+				}
+			}
+			if tt.already > 0 && strings.Contains(out, " 35% ") {
+				t.Errorf("resumed run repeated an earlier step:\n%s", out)
+			}
+		})
+	}
+}
+
+func TestStatusLinesConcurrent(t *testing.T) {
+	var buf bytes.Buffer
+	var mu sync.Mutex
+	w := writerFunc(func(p []byte) (int, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return buf.Write(p)
+	})
+	r := &batchRun{opts: BatchOptions{StatusWriter: w}, total: 1000, results: make([]GenomeResult, 1000)}
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 125; i++ {
+				r.finishOne()
+			}
+		}()
+	}
+	wg.Wait()
+	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
+	if len(lines) != statusSteps {
+		t.Fatalf("got %d status lines, want %d:\n%s", len(lines), statusSteps, buf.String())
+	}
+	for i, line := range lines {
+		if want := fmt.Sprintf(" %d%% of genomes finished", 5*(i+1)); !strings.Contains(line, want) {
+			t.Fatalf("line %d = %q, want %q: lines out of order", i, line, want)
+		}
+	}
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+func TestDownloadGenomesReportsStatus(t *testing.T) {
+	fake := newFakeNCBI(t, testGenomes)
+	var status bytes.Buffer
+	opts := testBatchOptions(t.TempDir())
+	opts.StatusWriter = &status
+	if _, err := fake.downloader().DownloadGenomes(context.Background(), []string{"GCA_003003725.1", "GCA_999999999.1"}, opts); !errors.Is(err, ErrBatchIncomplete) {
+		t.Fatalf("DownloadGenomes() error = %v", err)
+	}
+	if !strings.Contains(status.String(), "100% of genomes finished (2/2): 1 downloaded, 0 already downloaded, 1 not found, 0 failed") {
+		t.Fatalf("status output = %q", status.String())
 	}
 }

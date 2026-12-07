@@ -121,10 +121,10 @@ func TestDownloadGenomesCommandPassesOptions(t *testing.T) {
 		APIKey:          "from-env",
 	}
 	got := *gotOpts
-	if got.ProgressWriter == nil || got.WarningWriter == nil {
+	if got.ProgressWriter == nil || got.WarningWriter == nil || got.StatusWriter == nil {
 		t.Fatalf("progress and warning writers not set: %+v", got)
 	}
-	got.ProgressWriter, got.WarningWriter = nil, nil
+	got.ProgressWriter, got.WarningWriter, got.StatusWriter = nil, nil, nil
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("options = %+v, want %+v", got, want)
 	}
@@ -141,8 +141,8 @@ func TestDownloadGenomesCommandDefaults(t *testing.T) {
 		t.Fatalf("Execute() error = %v", err)
 	}
 	got := *gotOpts
-	if got.Flat || got.Wrap != 0 || got.Threads != 1 || got.ProgressWriter != nil {
-		t.Fatalf("default options = %+v, want sharded, unwrapped, 1 thread, quiet", got)
+	if got.Flat || got.Wrap != 0 || got.Threads != 1 || got.ProgressWriter != nil || got.StatusWriter == nil {
+		t.Fatalf("default options = %+v, want sharded, unwrapped, 1 thread, quiet apart from 5%% status lines", got)
 	}
 }
 

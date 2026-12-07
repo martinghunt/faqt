@@ -100,6 +100,10 @@ type BatchOptions struct {
 	ProgressWriter io.Writer
 	// WarningWriter receives non-fatal warnings. If nil, they are suppressed.
 	WarningWriter io.Writer
+	// StatusWriter receives a timestamped line each time another 5% of the
+	// genomes have finished, whether downloaded, not found or failed. If nil,
+	// these are not reported.
+	StatusWriter io.Writer
 }
 
 // GenomeResult is the outcome for one genome.
@@ -173,6 +177,12 @@ func (d *Downloader) DownloadGenomes(ctx context.Context, accessions []string, o
 	if err != nil {
 		return BatchResult{}, err
 	}
+	// Lookups and downloads run on separate goroutines, and the writers are
+	// often all stderr, so serialize every message.
+	var outputMu sync.Mutex
+	opts.ProgressWriter = lockWriter(opts.ProgressWriter, &outputMu)
+	opts.WarningWriter = lockWriter(opts.WarningWriter, &outputMu)
+	opts.StatusWriter = lockWriter(opts.StatusWriter, &outputMu)
 
 	stateDir := filepath.Join(opts.OutputDir, BatchStateDir)
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
@@ -229,6 +239,8 @@ func (d *Downloader) DownloadGenomes(ctx context.Context, accessions []string, o
 		progressf(opts.ProgressWriter, "%d of %d genomes already downloaded", len(accs)-len(pending), len(accs))
 	}
 	run.finished.Store(int64(len(accs) - len(pending)))
+	// When resuming, report only the steps this run reaches.
+	run.statusStep = statusStep(run.finished.Load(), run.total)
 
 	run.execute(ctx, pending)
 
@@ -360,6 +372,9 @@ type batchRun struct {
 	results  []GenomeResult
 	total    int
 	finished atomic.Int64
+	// statusStep is the last 5% step reported to StatusWriter.
+	statusMu   sync.Mutex
+	statusStep int64
 
 	lastRequest time.Time
 }
@@ -543,7 +558,7 @@ func (r *batchRun) recordInput(input string, task *genomeTask) {
 	r.done[input] = rec
 	r.results[r.index[input]] = resultFromRecord(rec, task.status)
 	r.mu.Unlock()
-	n := r.finished.Add(1)
+	n := r.finishOne()
 	name := input
 	if input != rec.Resolved {
 		name += " (" + rec.Resolved + ")"
@@ -555,8 +570,43 @@ func (r *batchRun) recordFailure(input string, status GenomeStatus, err error) {
 	r.mu.Lock()
 	r.results[r.index[input]] = GenomeResult{Accession: input, Status: status, Error: err.Error()}
 	r.mu.Unlock()
-	n := r.finished.Add(1)
+	n := r.finishOne()
 	progressf(r.opts.WarningWriter, "[%d/%d] %s %s: %v", n, r.total, input, status, err)
+}
+
+const statusSteps = 20 // report every 5%
+
+func statusStep(finished int64, total int) int64 {
+	if total <= 0 {
+		return 0
+	}
+	return finished * statusSteps / int64(total)
+}
+
+// finishOne counts one more input accession as finished and reports to
+// StatusWriter when that reaches a new 5% step. It returns the new count.
+func (r *batchRun) finishOne() int64 {
+	n := r.finished.Add(1)
+	if r.opts.StatusWriter == nil {
+		return n
+	}
+	step := statusStep(n, r.total)
+	r.statusMu.Lock()
+	defer r.statusMu.Unlock()
+	if step > r.statusStep {
+		r.statusStep = step
+		r.reportStatus(n)
+	}
+	return n
+}
+
+func (r *batchRun) reportStatus(n int64) {
+	r.mu.Lock()
+	counts := summarizeBatch(r.results)
+	r.mu.Unlock()
+	_, _ = fmt.Fprintf(r.opts.StatusWriter, "%s %d%% of genomes finished (%d/%d): %d downloaded, %d already downloaded, %d not found, %d failed\n",
+		time.Now().Format("2006-01-02 15:04:05"), n*100/int64(r.total), n, r.total,
+		counts.Downloaded, counts.AlreadyDownloaded, counts.NotFound, counts.Failed)
 }
 
 // recoverExisting finishes task without downloading if its file is already at
@@ -1047,6 +1097,26 @@ func newStallWatchdog(timeout time.Duration, cancel context.CancelFunc) *stallWa
 
 func (w *stallWatchdog) progress() { w.timer.Reset(w.timeout) }
 func (w *stallWatchdog) stop()     { w.timer.Stop() }
+
+// lockWriter makes writes to w hold mu, so that messages from different
+// goroutines never interleave.
+func lockWriter(w io.Writer, mu *sync.Mutex) io.Writer {
+	if w == nil {
+		return nil
+	}
+	return lockedWriter{w: w, mu: mu}
+}
+
+type lockedWriter struct {
+	w  io.Writer
+	mu *sync.Mutex
+}
+
+func (l lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
+}
 
 func progressf(w io.Writer, format string, args ...any) {
 	if w != nil {

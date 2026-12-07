@@ -246,7 +246,7 @@ Batch genome downloads:
 - Downloads are resumable. A genome's file appears at its final path only once it is complete and verified, and is then recorded in `OUTDIR/.faqt-download-genomes/progress.tsv`. After an interruption, a crash or failures, rerun the same command: recorded genomes are skipped without contacting NCBI, and the rest, including earlier failures, are tried again. A rerun with different accessions downloads only the new ones.
 - An output directory keeps the layout options it was created with; a rerun with a different `--flat` or `--wrap` is refused. A lock file stops two runs writing to the same directory at once.
 - Genomes download one at a time by default; `--threads` downloads several at once. Each genome and lookup is tried `--attempts` times (default `3`), waiting between `--retry-delay-min` and `--retry-delay-max`, and a genome download is abandoned if no data arrives for `--download-stall-timeout` (default `5m`).
-- Set `NCBI_API_KEY` or pass `--api-key` to send an NCBI API key with lookups, which raises NCBI's request-rate limit. `-v` reports each genome as it finishes.
+- Set `NCBI_API_KEY` or pass `--api-key` to send an NCBI API key with lookups, which raises NCBI's request-rate limit. `-v` reports each genome as it finishes. Whether or not `-v` is given, a timestamped line is written to stderr each time another 5% of the genomes finish, with counts of genomes downloaded, already downloaded, not found and failed.
 
 Read downloads:
 

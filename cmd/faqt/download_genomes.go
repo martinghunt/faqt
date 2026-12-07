@@ -37,7 +37,8 @@ without a version, such as GCA_003003725, gets NCBI's current version.
 Genomes are sharded into subdirectories by accession number, for example
 OUTDIR/GCA/003/003/GCA_003003725.1.fa.gz, unless --flat is given.
 OUTDIR/manifest.tsv lists each downloaded genome and its file, and
-OUTDIR/failed.tsv lists any that were not downloaded.
+OUTDIR/failed.tsv lists any that were not downloaded. A line is written to
+stderr each time another 5% of the genomes finish.
 
 Progress is recorded as genomes finish. After an interruption or crash, rerun
 the same command to continue where it stopped.`,
@@ -58,6 +59,7 @@ the same command to continue where it stopped.`,
 			}
 			opts.OutputDir = outputDir
 			opts.WarningWriter = cmd.ErrOrStderr()
+			opts.StatusWriter = cmd.ErrOrStderr()
 			if verbose {
 				opts.ProgressWriter = cmd.ErrOrStderr()
 			}
